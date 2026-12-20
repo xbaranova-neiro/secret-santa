@@ -23,7 +23,7 @@ for(let i=0;i<190;i++){const a=document.createElement(i<17?'b':'i'),w=i<17?rand(
 let timer;
 function toast(msg){clearTimeout(timer);$('#toast').textContent=msg;$('#toast').className='on';timer=setTimeout(()=>$('#toast').className='',2600)}
 function showDialog(html){$('#dialogBody').innerHTML=html;modal.showModal();$('#close').onclick=()=>modal.close()}
-$('#help').onclick=()=>showDialog('<h2>Как играть</h2><ol><li>Соберите от 3 до 100 человек. Добавьте себя, если участвуете. Тёзкам добавьте инициалы.</li><li>Создайте игру. Скопируйте общую ссылку и отправьте в чат команды.</li><li>Скопируйте код напротив каждого имени и отправьте этому человеку в личку.</li><li>Откройте общую ссылку, нажмите на свой подарок под ёлкой и вставьте свой код. Сохраните открытку.</li></ol><p>Все видят имена на подарках. Каждый код открывает одну коробку. Для повторного открытия нужен тот же код. У организатора есть все коды.</p><button id="close" class="primary">Понятно</button>')
+$('#help').onclick=()=>showDialog('<h2>Как играть</h2><ol><li>Соберите от 3 до 100 человек. Добавьте себя, если участвуете. Тёзкам добавьте инициалы.</li><li>Нажмите «Создать игру». У каждого имени появится кнопка «Копировать».</li><li>Отправьте каждому его ссылку в личном сообщении.</li><li>Участник сразу увидит ёлку. Одно нажатие на своё имя откроет подарок. При повторном входе результат останется прежним.</li></ol><p>Все видят имена на коробках. Любой, у кого есть личная ссылка, может открыть этот подарок. У организатора есть все ссылки.</p><button id="close" class="primary">Понятно</button>')
 modal.addEventListener('click',e=>{if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}})
 function mount(html,focus=false){
  app.innerHTML=html
@@ -31,7 +31,7 @@ function mount(html,focus=false){
 }
 const stamp=$('#stamp').innerHTML
 function editor(focus=false){
- mount(stamp+'<h2>Кто участвует?</h2><p class="introtext">Добавьте от трёх имён или вставьте список столбиком. Вы получите одну ссылку для всей команды и личный код для каждого участника.</p><form id="form"><div id="names"></div><button id="add" type="button">'+icon('plus')+'Добавить участника</button><details><summary>'+icon('cal')+'Бюджет и дата обмена'+icon('down',18)+'</summary><div class="opts"><label>Бюджет на подарок<input id="money" placeholder="До 1 500 ₽" maxlength="40"></label><label>Дата обмена<input id="day" type="date" min="2000-01-01" max="2099-12-31"></label></div></details><div role="alert" class="error"></div><button type="submit" class="primary">'+icon('dice',23)+'Создать игру</button></form>',focus)
+ mount(stamp+'<h2>Кто участвует?</h2><p class="introtext">Добавьте от трёх имён или вставьте список столбиком. У каждого будет своя ссылка на ёлку. Отправьте её лично.</p><form id="form"><div id="names"></div><button id="add" type="button">'+icon('plus')+'Добавить участника</button><details><summary>'+icon('cal')+'Бюджет и дата обмена'+icon('down',18)+'</summary><div class="opts"><label>Бюджет на подарок<input id="money" placeholder="До 1 500 ₽" maxlength="40"></label><label>Дата обмена<input id="day" type="date" min="2000-01-01" max="2099-12-31"></label></div></details><div role="alert" class="error"></div><button type="submit" class="primary">'+icon('dice',23)+'Создать игру</button></form>',focus)
  const list=$('#names'), err=$('.error')
  function fields(){return [...list.querySelectorAll('input')]}
  function refresh(){fields().forEach((el,i)=>{el.setAttribute('aria-label','Участник '+(i+1));el.placeholder='Имя участника '+(i+1);el.nextElementSibling.setAttribute('aria-label','Удалить участника '+(i+1));el.nextElementSibling.style.display=list.children.length<=3&&!el.value?'none':'inline-flex'})}
@@ -97,24 +97,8 @@ const b64=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replace
 const from64=value=>Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
 const settings=(iv,meta,i)=>({name:'AES-GCM',iv,additionalData:utf8.encode('santa3:'+meta+':'+i)})
 const gameKey=bytes=>crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
-async function sealGame({names,money,day,ids}){
- const meta=await pack(JSON.stringify([names,money,day]))
- const iv=crypto.getRandomValues(new Uint8Array(12))
- const boxes=new Uint8Array(12+names.length*17)
- boxes.set(iv)
- const codes=[]
- for(const [i,to] of ids.entries()){
-  // Each key is freshly generated for a single box and used for exactly one encryption.
-  const bytes=crypto.getRandomValues(new Uint8Array(16))
-  const key=await gameKey(bytes)
-  const cipher=await crypto.subtle.encrypt(settings(iv,meta,i),key,Uint8Array.of(to))
-  boxes.set(new Uint8Array(cipher),12+17*i)
-  codes.push(b64(bytes))
- }
- return {id:crypto.randomUUID(),names,money,day,codes,copied:[],room:meta+'.'+b64(boxes)+'x'}
-}
 async function startHost(names,money,day){
- const host=await sealGame({names,money,day,ids:draw(names.length)})
+ const host={id:crypto.randomUUID(),names,money,day,ids:draw(names.length),copied:[]}
  saveHost(host)
  location.hash='host='+host.id
 }
@@ -137,8 +121,10 @@ function getHost(id){
  try{return JSON.parse(localStorage.getItem(hostKey+':'+id))}catch{}
 }
 // Each fragment carries only one assignment. No shared random seed or table of pairs.
-async function invitation(host,i){
- const text=JSON.stringify([host.names,i,host.ids[i],host.money,host.day])
+async function invitation(host,i,legacy){
+ const to=legacy?host.names.indexOf(await unlock(legacy,i,host.codes[i])):host.ids[i]
+ if(!Number.isInteger(to)||to<0||to>=host.names.length||to===i)throw Error()
+ const text=JSON.stringify([host.names,i,to,host.money,host.day])
  return pack(text)
 }
 async function pack(text){
@@ -190,48 +176,6 @@ async function readRoom(room,old=false,coded=false){
 }
 const dateStr=d=>d?new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):''
 const extra=g=>'<div class="facts">'+(g.money?'<span>Бюджет — <strong>'+esc(g.money)+'</strong></span>':'')+(g.day?'<span>Обмен — <strong>'+dateStr(g.day)+'</strong></span>':'')+'</div>'
-function codesPanel(host){
- const {names,codes,copied}=host
- const url=base+'?v=3#tree='+host.room
- mount(stamp+'<h2>Всё готово!</h2><p class="introtext">Отправьте в общий чат только ссылку. Коды разошлите каждому лично.</p>'+extra(host)+'<button id="common" class="primary">'+icon('copy',19)+'Скопировать ссылку для чата</button>'+(url.length>2000?'<p class="small">Ссылка длинная. Если мессенджер её обрежет, передайте её целиком текстовым файлом.</p>':'')+'<div class="progress" role="status"></div><div id="links"></div><p class="small" id="keep">Коды хранятся в этом браузере. Сохраните свой код для повторного открытия подарка.</p><button class="sub" id="new">Новая игра</button>',true)
- $('#new').onclick=()=>location.hash=''
- function status(){$('.progress').textContent='Личные коды · скопировано '+copied.length+' из '+names.length}
- status()
- function storageWarning(){$('#keep').textContent='Сохраните коды до закрытия страницы. Браузер не смог запомнить эту игру.'}
- try{if(!localStorage.getItem(hostKey+':'+host.id))storageWarning()}catch{storageWarning()}
- async function copy(value,title,msg,done){
-  const page=stampPage
-  try{await navigator.clipboard.writeText(value)}
-  catch{
-   if(page!==stampPage)return
-   showDialog('<h2>'+esc(title)+'</h2><p>Выделите и скопируйте текст.</p><textarea id="manual" readonly aria-label="Скопировать"></textarea><button class="primary" id="close">Готово</button>')
-   $('#manual').value=value;$('#manual').select()
-   $('#manual').oncopy=()=>{if(page===stampPage)done()}
-   return
-  }
-  if(page===stampPage){done();toast(msg)}
- }
- $('#common').onclick=()=>copy(url,'Ссылка для чата','Общая ссылка скопирована',()=>{$('#common').innerHTML=icon('check')+'Скопировать ссылку ещё раз'})
- const list=$('#links')
- names.forEach((name,i)=>{
-  const row=document.createElement('div')
-  row.className='row'
-  row.innerHTML=token(i)+'<strong>'+esc(name)+'</strong><button type="button"></button>'
-  const btn=row.querySelector('button')
-  btn.setAttribute('aria-label','Скопировать код для участника '+name)
-  function label(){
-   const done=copied.includes(i)
-   row.classList.toggle('done',done)
-   btn.innerHTML=done?icon('check',16)+' Код ещё раз':icon('copy',16)+' Копировать код'
-  }
-  label()
-  btn.onclick=()=>copy(codes[i],'Личный код · '+name,'Код скопирован · '+name,()=>{
-   if(!copied.includes(i)){copied.push(i);if(!saveHost(host))storageWarning()}
-   label();status()
-  })
-  list.append(row)
- })
-}
 function askCode(g,i,btn){
  const page=stampPage
  showDialog('<div class="choose"><div class="mini">'+parcel(i)+'</div><h2>'+esc(g.names[i])+'</h2><p>Вставьте личный код, который вам прислал организатор.</p><form id="codeForm"><input id="giftCode" aria-label="Личный код" placeholder="Личный код" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64" required><div class="error" role="alert"></div><button class="primary">'+icon('gift')+'Открыть подарок</button></form><button class="sub" id="close">Назад к ёлке</button></div>')
@@ -255,24 +199,13 @@ function askCode(g,i,btn){
  }
 }
 async function manager(host){
- if(host.codes)return codesPanel(host)
  const page=stampPage
- const {names,copied}=host
- mount(stamp+'<h2>Личные ссылки</h2><p class="introtext">Скопируйте ссылку рядом с именем и отправьте её этому человеку в личку. Не отправляйте ссылки в общий чат.</p>'+extra(host)+'<div class="progress" role="status"></div><div id="links"></div><p class="small" id="keep">Список доступен только в этом браузере. Любой, у кого есть личная ссылка, может открыть этот подарок.</p><button class="sub" id="new">Новая игра</button>',true)
+ const {names}=host
+ const legacy=host.codes?await readRoom(host.room,false,true):null
+ if(page!==stampPage)return
+ const copied=legacy?(host.linksCopied??=[]):host.copied
+ mount(stamp+'<h2>Личные ссылки</h2><p class="introtext">Отправьте каждому его ссылку в личку. Человек сразу попадёт к ёлке и нажмёт на своё имя.</p>'+extra(host)+'<div class="progress" role="status"></div><div id="links"></div><p class="small" id="keep">Список доступен только в этом браузере. Любой, у кого есть личная ссылка, может открыть этот подарок.</p><button class="sub" id="new">Новая игра</button>',true)
  $('#new').onclick=()=>location.hash=''
- $('#links').insertAdjacentHTML('beforebegin','<button class="primary" id="convert">Общая ссылка и личные коды</button><p class="small">Пары сохранятся. Прежние личные ссылки продолжат работать.</p>')
- $('#convert').onclick=async e=>{
-  const btn=e.currentTarget
-  btn.disabled=true
-  try{
-   const next=await sealGame(host)
-   if(page!==stampPage)return
-   next.id=host.id
-   saveHost(next)
-   stampPage++
-   codesPanel(next)
-  }catch{btn.disabled=false;toast('Не удалось создать коды. Попробуйте ещё раз.')}
- }
  const list=$('#links')
  function progress(){$('.progress').textContent='Скопировано '+copied.length+' из '+names.length}
  progress()
@@ -289,7 +222,7 @@ async function manager(host){
    row.classList.toggle('done',done)
    btn.innerHTML=done?icon('check',16)+' Ещё раз':icon('copy',16)+' Копировать'
   }
-  const link=base+'?v=2#gift='+await invitation(host,i)
+  const link=base+'?v=4#gift='+await invitation(host,i,legacy)
   if(page!==stampPage)return
   label();btn.disabled=false
   btn.onclick=async()=>{
@@ -313,13 +246,10 @@ function parcel(i){
 function lobby(g){
  stampPage++
  const n=g.names.length
- const query=n>8?'<div class="lookup"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" placeholder="Найти своё имя" aria-label="Найти своё имя" id="find" autocomplete="off"></div>':''
- app.innerHTML='<div class="setting"><h2>Тайный <em>Санта</em></h2><p>'+(g.boxes?'Выберите своё имя и введите личный код':'Ваш подарок — первый под ёлкой')+'</p></div>'+
+ const query=g.boxes&&n>8?'<div class="lookup"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" placeholder="Найти своё имя" aria-label="Найти своё имя" id="find" autocomplete="off"></div>':''
+ app.innerHTML='<div class="setting"><h2>Тайный <em>Санта</em></h2><p>'+(g.boxes?'Выберите своё имя и введите личный код':'Нажмите на своё имя под ёлкой')+'</p></div>'+
  '<div class="floor">'+query+'<div class="presents" data-count="'+n+'"></div><p id="none" hidden>Такого имени нет. Проверьте написание.</p>'+
- '<div class="bottom">'+
- (g.money||g.day?'<button id="info">'+icon('cal',17)+'Условия</button>':'')+'<button id="new">Новая игра</button></div></div>'
- $('#new').onclick=()=>{location.hash=''}
- if($('#info'))$('#info').onclick=()=>showDialog('<h2>Обмен подарками</h2>'+extra(g)+'<button id="close" class="primary">Понятно</button>')
+ '</div>'
  const stack=$('.presents')
  const items=g.names.map((name,i)=>{
  const p={name},mine=i===g.me
@@ -406,6 +336,7 @@ async function route(){
  const coded=hash.startsWith('#tree=')
  const team=coded||hash.startsWith('#gift=')
  document.body.classList.toggle('team',team)
+ document.body.classList.toggle('personal',team&&!coded)
  app.removeAttribute('aria-busy')
  window.scrollTo(0,0)
  if(!hash){
@@ -420,20 +351,20 @@ async function route(){
   return
  }
  function message(title,text){
-  document.body.classList.remove('team')
+  document.body.classList.remove('team','personal')
   mount('<h2>'+title+'</h2><p>'+text+'</p><button id="first" class="primary">Создать новую игру</button>')
   $('#first').onclick=()=>location.hash=''
  }
  try{
   if(hash.startsWith('#host=')){
    const host=getHost(hash.slice(6))
-   if(!host)return message('Список хранится у организатора','Если вы участник, попросите ссылку для чата и свой код. Если вы организатор, откройте список в браузере, где создавали игру.')
+   if(!host)return message('Список хранится у организатора','Если вы участник, попросите вашу личную ссылку. Если вы организатор, откройте список в браузере, где создавали игру.')
    return await manager(host)
   }
   if(hash.startsWith('#team=')){
    const g=await readRoom(hash.slice(6),true)
    if(page!==stampPage)return
-   message('Это старая общая ссылка','Попросите организатора провести новую жеребьёвку и прислать вам новый код. Старая ссылка содержит все прежние пары.')
+   message('Это старая общая ссылка','Попросите организатора провести новую жеребьёвку и прислать вам личную ссылку. Старая ссылка содержит все прежние пары.')
    let owner=false
    try{owner=localStorage.getItem('santa-xb-pages-v1')===hash.slice(6)}catch{}
    if(owner){

@@ -138,3 +138,15 @@ body:not(.team) .paper{margin:0 auto;width:100%}
 #convert{margin:0 auto 5px}
 #convert+.small{margin:9px auto 14px}
 .choose h2{overflow-wrap:anywhere}
+.team #help{display:none}
+.team header{justify-content:center}
+.personal .parcelBtn.mine .parcel{filter:drop-shadow(0 0 16px #ffda7fcc)}
+.personal .parcelBtn.mine .tag{background:#ffefbc;box-shadow:0 0 0 2px #d5983c,0 3px 8px #2c0f07}
+.personal .mine .seal{background:#07553b}
+.personal .locked{pointer-events:none}
+@media (max-aspect-ratio:11/10),(max-width:740px){
+ .personal .presents[data-count="4"] .parcelBtn{width:clamp(110px,min(39vw,18svh),176px)}
+ .personal .presents[data-count="4"]{max-width:min(96vw,460px)}
+ .personal .presents[data-count="4"]:not(:has(.wide)){display:grid;grid-template-columns:repeat(2,auto)}
+ .personal .floor{padding-top:calc(.575 * var(--scene))}
+}
