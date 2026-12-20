@@ -130,3 +130,11 @@ body:not(.team) .paper{margin:0 auto;width:100%}
 #keep{line-height:1.35}
 #app h2+p{margin-top:12px}
 @media(max-width:370px){.row button{font-size:.8rem;padding:0 2px}.row strong{font-size:.9rem}}
+.parcelBtn.sealed .seal{top:12%;right:5%;width:26px;height:26px;background:#36180cde;color:#ffe9bb;border:1.5px solid #e8bb7e;pointer-events:none}
+#common{font-size:clamp(.89rem,3.8vw,1.05rem);margin:0 0 9px;padding-inline:8px;gap:7px}
+#giftCode{display:block;width:100%;font-size:1.05rem;padding:14px 6px;background:#fffefa;text-align:center;border-radius:12px;border:1px solid #b6c4b8}
+#codeForm .error{margin:8px auto 0}
+#codeForm button{margin-top:14px}
+#convert{margin:0 auto 5px}
+#convert+.small{margin:9px auto 14px}
+.choose h2{overflow-wrap:anywhere}
