@@ -119,3 +119,14 @@ body:not(.team) .paper{margin:0 auto;width:100%}
  body:not(.team) main{display:flex}
  body:not(.team) h1{width:100%}
 }
+.parcelBtn.locked,.parcelBtn.locked:hover,.parcelBtn.locked:active{cursor:default;transform:none;filter:none;opacity:1}
+.parcelBtn.locked .parcel{filter:drop-shadow(0 6px 6px #160300aa) saturate(.72) brightness(.82)}
+.parcelBtn.locked .seal{background:#35190fe8;top:15%;right:5%;width:24px;height:24px;color:#ffe7b0;border:1px solid #e6bc7e}
+.parcelBtn.mine .seal{top:12%;right:2%;border-radius:100px;width:auto;padding:3px 8px;height:auto;font-size:.86rem;font-weight:650;transform:rotate(6deg);color:white}
+.parcelBtn.mine .parcel{filter:drop-shadow(0 0 15px #ffcf52aa)}
+.parcelBtn.mine .tag{background:#ffedbf;box-shadow:0 0 0 2px #d5983c,0 3px 8px #2c0f07}
+.row button{flex:none;gap:4px;min-height:42px}
+#links .row strong{min-width:0}
+#keep{line-height:1.35}
+#app h2+p{margin-top:12px}
+@media(max-width:370px){.row button{font-size:.8rem;padding:0 2px}.row strong{font-size:.9rem}}
